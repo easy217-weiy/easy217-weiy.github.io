@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>系统入侵中…</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--bg:#020804;--g:#39ff7a;--gd:#1d7a43;--t:#b8f5cf;--r:#ff3b3b;--a:#ffb020;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%;background:var(--bg)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;height:100%;background:var(--bg);color:var(--t);overflow:hidden;
+font:13px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace}
+#rain{position:fixed;inset:0;width:100%;height:100%;opacity:.3;pointer-events:none}
+#app{position:relative;height:100%;display:flex;flex-direction:column;padding:10px 12px}
+header{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--gd);color:var(--g);white-space:nowrap}
+#title{flex:1;overflow:hidden;text-overflow:ellipsis}
+#stage{color:var(--a)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--r);animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.15}}
+#log{flex:1;overflow:hidden;padding:10px 0;display:flex;flex-direction:column;justify-content:flex-end}
+.l{word-break:break-all;animation:in .12s linear}
+@keyframes in{from{opacity:0}}
+.l i{font-style:normal;color:var(--gd)}
+.l.ok{color:var(--g)}.l.warn{color:var(--a)}.l.bad{color:var(--r)}.l.dim{color:#5aa77a}
+.l b{font-weight:400;color:var(--g)}
+footer{padding-top:8px;border-top:1px solid var(--gd)}
+#meter{height:4px;background:#0c2415}
+#meter span{display:block;height:100%;width:0;background:var(--g);transition:width .5s}
+#status{display:block;margin-top:6px;color:var(--gd)}
+#res{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:rgba(2,8,4,.94)}
+#res.on{display:flex;animation:fl .6s steps(6)}
+@keyframes fl{0%,40%,80%{background:rgba(120,0,0,.9)}20%,60%{background:rgba(2,8,4,.94)}}
+.card{width:100%;max-width:400px;border:1px solid var(--r);padding:20px 18px;box-shadow:0 0 24px rgba(255,59,59,.25)}
+.card h1{margin:0 0 4px;font-size:18px;font-weight:700;color:var(--r)}
+.card p{margin:0 0 16px;color:#d58a8a}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-top:1px solid #4a1515}
+.row span{color:#d58a8a;flex:none}
+.row b{font-size:24px;letter-spacing:.04em;color:#fff;text-align:right;animation:gl 2.4s infinite}
+@keyframes gl{0%,92%,100%{text-shadow:none}94%{text-shadow:2px 0 var(--r),-2px 0 #0ff}97%{text-shadow:-2px 0 var(--r),2px 0 #0ff}}
+#note{margin-top:14px;color:var(--gd);opacity:0;transition:opacity 1s}
+#note.on{opacity:1}
+button{margin-top:14px;font:inherit;color:var(--g);background:none;border:1px solid var(--gd);padding:8px 14px;border-radius:2px;cursor:pointer;opacity:0;transition:opacity 1s}
+button.on{opacity:1}
+button:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div id="app">
+  <header><span class="dot"></span><span id="title">root@kali:~# ./exploit --auto</span><span id="stage">阶段 1/7</span></header>
+  <main id="log"></main>
+  <footer><div id="meter"><span></span></div><small id="status">正在连接…</small></footer>
+</div>
+<div id="res" role="alert">
+  <div class="card">
+    <h1>● 目标信息已获取</h1>
+    <p>数据解密完成，会话已保存</p>
+    <div class="row"><span>姓名</span><b id="n"></b></div>
+    <div class="row"><span>手机号</span><b id="m"></b></div>
+    <div id="note">这是整蛊演示：页面没有读取、保存或上传你的任何信息，上面的姓名和手机号只是提前写好的文字。</div>
+    <button id="again" type="button">再看一遍</button>
+  </div>
+</div>
+<script>
+(function(){
+var $=function(s){return document.querySelector(s)};
+var log=$('#log'),run=0;
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+var rnd=function(a,b){return a+Math.floor(Math.random()*(b-a+1))};
+var hex=function(n){var s='';for(var i=0;i<n;i++)s+=rnd(0,15).toString(16);return s};
+var esc=function(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})};
+function ts(){var d=new Date();return d.toTimeString().slice(0,8)+'.'+String(d.getMilliseconds()).padStart(3,'0')}
+function line(t,c){var p=document.createElement('div');p.className='l '+(c||'');p.innerHTML='<i>'+ts()+'</i> '+t;log.appendChild(p);while(log.children.length>80)log.removeChild(log.firstChild);return p}
+function stage(n,s){$('#stage').textContent='阶段 '+n+'/7';$('#status').textContent=s;$('#meter span').style.width=(n/7*100)+'%'}
+async function bar(label,ms,id){
+  var p=line(label+' <b></b>'),b=p.querySelector('b'),W=22,t0=performance.now(),k=0;
+  while(k<1){
+    k=Math.min(1,(performance.now()-t0)/ms);
+    var f=Math.round(k*W);
+    b.textContent='['+'█'.repeat(f)+'░'.repeat(W-f)+'] '+Math.floor(k*100)+'%';
+    await sleep(70);
+  }
+}
+function scramble(el,fin,ms){
+  return new Promise(function(done){
+    var set='0123456789ABCDEF#@$%&',t0=performance.now();
+    (function tick(){
+      var k=Math.min(1,(performance.now()-t0)/ms),out='';
+      for(var i=0;i<fin.length;i++){
+        var ch=fin[i];
+        out+=(ch===' '||k>=(i+1)/fin.length)?ch:set[rnd(0,set.length-1)];
+      }
+      el.textContent=out;
+      if(k<1)requestAnimationFrame(tick);else done();
+    })();
+  });
+}
+function device(){
+  var ua=navigator.userAgent;
+  var os=/iPhone|iPad/.test(ua)?'iOS':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'未知系统';
+  var br=/MicroMessenger/.test(ua)?'微信内置浏览器':/QQ\//.test(ua)?'QQ 浏览器':/Edg/.test(ua)?'Edge':/Chrome/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'未知浏览器';
+  var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
+  return {os:os,br:br,res:screen.width+'×'+screen.height,tz:tz||'未知',lang:navigator.language||'未知',cpu:navigator.hardwareConcurrency||'?'};
+}
+async function main(){
+  var id=++run;
+  var alive=function(){return id===run};
+  log.innerHTML='';$('#res').classList.remove('on');$('#note').classList.remove('on');$('#again').classList.remove('on');
+  $('#n').textContent='';$('#m').textContent='';
+  var d=device(),ip=rnd(36,222)+'.'+rnd(0,255)+'.'+rnd(0,255)+'.'+rnd(1,254);
+
+  stage(1,'建立匿名链路…');
+  line('[*] 初始化入侵模块 v4.7.2 …','dim');await sleep(500);
+  line('[*] 加载 payload 库：1284 个模块','dim');await sleep(350);
+  line('[*] 正在建立 3 层代理跳转…');await sleep(600);
+  line('[+] 匿名链路已建立','ok');await sleep(300);
+  line('[+] 目标已锁定 → '+ip,'ok');await sleep(700);
+  if(!alive())return;
+
+  stage(2,'采集设备指纹…');
+  line('[*] 读取设备指纹','dim');await sleep(400);
+  line('系统　　 : '+esc(d.os));await sleep(260);
+  line('浏览器　 : '+esc(d.br));await sleep(260);
+  line('屏幕分辨率 : '+esc(d.res));await sleep(260);
+  line('CPU 核心 : '+esc(d.cpu));await sleep(260);
+  line('时区　　 : '+esc(d.tz));await sleep(260);
+  line('语言　　 : '+esc(d.lang));await sleep(500);
+  line('[+] 设备指纹采集完成','ok');await sleep(600);
+  if(!alive())return;
+
+  stage(3,'扫描开放端口…');
+  line('[*] nmap -sS -p- -T4 '+ip,'dim');await sleep(500);
+  var ports=[[22,'ssh','filtered'],[53,'dns','open'],[80,'http','open'],[443,'https','open'],[3306,'mysql','filtered'],[5555,'adb','open'],[8080,'http-proxy','open']];
+  for(var i=0;i<ports.length;i++){
+    var p=ports[i];
+    line(String(p[0]).padEnd(6)+'tcp  '+p[2].padEnd(9)+p[1],p[2]==='open'?'ok':'dim');
+    await sleep(rnd(150,320));
+  }
+  line('[+] 扫描完成：5 个端口开放','ok');await sleep(600);
+  if(!alive())return;
+
+  stage(4,'利用漏洞，提权中…');
+  await bar('[*] 模糊测试浏览器沙箱',2200);
+  line('[!] 发现可利用漏洞：沙箱逃逸（0day）','warn');await sleep(700);
+  line('[*] 构造 shellcode …','dim');await sleep(300);
+  for(var j=0;j<4;j++){line('0x7ffd'+hex(8)+'  '+hex(8)+' '+hex(8)+' '+hex(8)+' '+hex(8),'dim');await sleep(180)}
+  await bar('[*] 注入 payload',2000);
+  line('[!] 防火墙拦截，正在绕过…','bad');await sleep(900);
+  line('[+] 绕过成功','ok');await sleep(400);
+  await bar('[*] 提升权限',1800);
+  line('[+] 已获得 root 权限','ok');await sleep(700);
+  if(!alive())return;
+
+  stage(5,'读取个人数据…');
+  await bar('[*] 读取通讯录',1600);
+  await bar('[*] 读取短信记录',1600);
+  await bar('[*] 读取 SIM 卡信息',1400);
+  line('[+] 发现身份信息缓存块 ×3','ok');await sleep(600);
+  if(!alive())return;
+
+  stage(6,'解密数据…');
+  for(var k=0;k<4;k++){line(hex(52),'dim');await sleep(140)}
+  await bar('[*] 破解 AES-256 密钥',2800);
+  line('[+] 密钥匹配，正在解密…','ok');await sleep(900);
+  line('[+] 身份数据解密完成','ok');await sleep(600);
+  if(!alive())return;
+
+  stage(7,'完成');
+  line('[#] 目标信息已获取','bad');await sleep(500);
+  $('#res').classList.add('on');
+  try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}
+  await sleep(700);
+  await scramble($('#n'),'段文静',1400);
+  await sleep(250);
+  await scramble($('#m'),'187 **** 1790',1800);
+  await sleep(2200);
+  $('#note').classList.add('on');
+  await sleep(600);
+  $('#again').classList.add('on');
+}
+$('#again').addEventListener('click',main);
+
+var cv=$('#rain'),cx=cv.getContext('2d'),fs=16,cols,drops;
+function fit(){cv.width=innerWidth;cv.height=innerHeight;cols=Math.ceil(cv.width/fs);drops=Array.from({length:cols},function(){return Math.random()*-50})}
+addEventListener('resize',fit);fit();
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  var gl='01アイウエオカキクケコサシスセソタチツテトナニヌネノ';
+  setInterval(function(){
+    cx.fillStyle='rgba(2,8,4,.12)';cx.fillRect(0,0,cv.width,cv.height);
+    cx.fillStyle='#1f9d52';cx.font=fs+'px monospace';
+    for(var i=0;i<cols;i++){
+      cx.fillText(gl[Math.random()*gl.length|0],i*fs,drops[i]*fs);
+      if(drops[i]*fs>cv.height&&Math.random()>.975)drops[i]=0;
+      drops[i]++;
+    }
+  },50);
+}
+main();
+})();
+</script>
+</body>
+</html>
